@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>brillitos!</title>
+    <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@400;700&family=Dancing+Script:wght@700&display=swap" rel="stylesheet">
+    <style>
+        /* --- ESTILOS GENERALES Y FONDO --- */
+        *, ::before, ::after { box-sizing: border-box; }
+        
+        body {
+            font-family: "Quicksand", sans-serif;
+            margin: 0;
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+            background: #fce4ec;
+        }
+
+        .bg-gif-fijo {
+            position: fixed;
+            inset: 0;
+            z-index: -1;
+            background-image: url('https://i.postimg.cc/mr7GQPjM/photo-2026-05-31-16-57-17.jpg');
+            background-size: cover;
+            background-position: center;
+            filter: brightness(0.9);
+        }
+
+        /* --- SOBRE (ENVELOPE) --- */
+        .envelope {
+            --width: 300px;
+            --height: 175px;
+            position: relative;
+            width: var(--width);
+            height: var(--height);
+            perspective: 1000px;
+            cursor: pointer;
+            transition: transform 0.3s ease;
+        }
+
+        @media (min-width: 720px) {
+            .envelope { --width: 500px; --height: 290px; }
+        }
+
+        .envelope-inner {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            transition: transform 0.8s ease-in-out;
+            transform-style: preserve-3d;
+        }
+
+        .envelope.open .envelope-inner { transform: rotateY(180deg); }
+
+        .envelope-front, .envelope-back {
+            position: absolute;
+            inset: 0;
+            backface-visibility: hidden;
+            border-radius: 8px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.15);
+        }
+
+        .envelope-front {
+            background: #d1c4e9;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .envelope-front img.stamp {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            width: 60px;
+            height: 70px;
+            border-radius: 4px;
+            border: 2px dashed #7e57c2;
+        }
+
+        .envelope-back {
+            background: #9575cd;
+            transform: rotateY(180deg);
+        }
+
+        .envelope-back::after {
+            content: "";
+            position: absolute;
+            inset: 0;
+            background: conic-gradient(transparent 60deg, #7e57c2 60deg 120deg, #ede7f6 120deg 240deg, #7e57c2 240deg 300deg, transparent 300deg);
+            z-index: 2;
+        }
+
+        .top-fold {
+            position: absolute;
+            inset: 0;
+            background: #9575cd;
+            clip-path: polygon(0% 0%, 50% 55%, 100% 0%);
+            z-index: 10;
+            transform-origin: top;
+            transition: transform 0.4s ease 0.4s;
+        }
+
+        .envelope.open .top-fold { transform: rotateX(180deg); z-index: 0; }
+
+        .letter-preview {
+            position: absolute;
+            bottom: 10px;
+            left: 50%;
+            width: 90%;
+            height: 80%;
+            background: white;
+            transform: translateX(-50%);
+            z-index: 1;
+            padding: 20px;
+            text-align: center;
+            transition: transform 0.4s ease 0.6s;
+        }
+
+        .envelope.open .letter-preview { transform: translate(-50%, -40%); }
+
+        /* --- MODAL MEJORADO --- */
+        .modal-carta {
+            position: fixed;
+            inset: 0;
+            z-index: 2000;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background: rgba(0, 0, 0, 0.4);
+            backdrop-filter: blur(8px);
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.5s ease;
+            padding: 20px;
+        }
+
+        .modal-carta.active {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .modal-carta-content {
+            background: transparent;
+            width: 100%;
+            max-width: 520px;
+            max-height: calc(100vh - 80px);
+            border-radius: 22px;
+            position: relative;
+            box-shadow: 0 25px 50px rgba(0,0,0,0.18);
+            overflow: hidden; /* el scroll lo gestionará el body interno */
+            padding: 10px; /* espacio para que el borde interno no se pegue al contenedor */
+            box-sizing: border-box;
+        }
+
+        .modal-carta-content::-webkit-scrollbar { display: none; }
+
+        /* Contenido interno que crece con el scroll: aquí va el borde morado */
+        .modal-carta-body {
+            background: rgba(255,255,255,0.95);
+            border-radius: 18px;
+            padding: 26px 20px;
+            max-height: calc(100vh - 120px);
+            overflow-y: auto;
+            box-sizing: border-box;
+            border: 0; /* sin borde por defecto, usamos box-shadow para el marco */
+            box-shadow: inset 0 0 0 4px rgba(126,87,194,0.95);
+        }
+
+        .modal-carta-body::-webkit-scrollbar { display: none; }
+
+        /* GIF del modal (Nuevo) */
+        .modal-footer-gif {
+            width: 100%;
+            max-width: 250px;
+            display: block;
+            margin: 20px auto 0;
+            border-radius: 15px;
+            opacity: 0.9;
+        }
+
+        .modal-carta-close {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: #7e57c2;
+            color: white;
+            border: none;
+            width: 35px;
+            height: 35px;
+            border-radius: 50%;
+            font-size: 20px;
+            cursor: pointer;
+            z-index: 10;
+            transition: transform 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+        }
+
+        .modal-carta-close:hover { transform: scale(1.1) rotate(90deg); }
+
+        .letra-flotante-badge {
+            display: inline-block;
+            background: #6a1b9a;
+            color: white;
+            padding: 5px 20px;
+            border-radius: 20px;
+            font-family: 'Dancing Script', cursive;
+            font-size: 1.5rem;
+            margin-bottom: 20px;
+            animation: float 2s infinite alternate ease-in-out;
+        }
+
+        @keyframes float {
+            from { transform: translateY(0); }
+            to { transform: translateY(-10px); }
+        }
+
+        /* Ajustes responsivos para el modal en móviles */
+        @media (max-width: 420px) {
+            .modal-carta { padding: 12px; }
+            .modal-carta-content {
+                padding: 18px 14px;
+                border: 4px solid #fff;
+                max-width: 96vw;
+                max-height: calc(100vh - 40px);
+                border-radius: 16px;
+            }
+            .modal-carta-content::before { box-shadow: inset 0 0 0 3px rgba(126,87,194,0.95); }
+            .modal-footer-gif { max-width: 200px; }
+        }
+
+        .texto-carta {
+            font-size: 1.2rem;
+            line-height: 1.6;
+                color: #6b1aa9;
+            text-align: center;
+            margin-bottom: 20px;
+                font-weight: 600;
+        }
+
+            .texto-carta .resaltado {
+                font-weight: 800;
+                color: #4a148c;
+                background: rgba(126,87,194,0.08);
+                padding: 6px 8px;
+                border-radius: 8px;
+                display: inline-block;
+            }
+
+        .img-polaroid {
+            width: 180px;
+            height: 180px;
+            background: white;
+            padding: 10px 10px 30px 10px;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.1);
+            margin: 20px auto;
+            transform: rotate(-3deg);
+            transition: all 0.5s ease;
+            opacity: 0;
+            display: block;
+            cursor: zoom-in;
+        }
+
+        .img-polaroid.visible {
+            opacity: 1;
+            transform: rotate(2deg) scale(1.1);
+        }
+
+        .img-polaroid img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            border-radius: 2px;
+        }
+
+        /* --- MODAL IMAGEN AMPLIADA --- */
+        .modal-imagen-flotante {
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.85);
+            z-index: 3000;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            cursor: zoom-out;
+        }
+        
+        .modal-imagen-flotante img {
+            max-width: 90%;
+            max-height: 80%;
+            border: 10px solid white;
+            border-radius: 5px;
+            animation: fadeIn 0.3s ease;
+        }
+
+        /* --- BARRA INFERIOR DE MÚSICA --- */
+        .music-bar {
+            position: fixed;
+            left: 50%;
+            bottom: 16px;
+            transform: translateX(-50%);
+            z-index: 2500;
+            width: min(92vw, 560px);
+            background: rgba(255, 255, 255, 0.88);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(126, 87, 194, 0.45);
+            border-radius: 999px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.14);
+            padding: 10px 14px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .music-bar__button {
+            width: 42px;
+            height: 42px;
+            border: none;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #6a1b9a, #b39ddb);
+            color: white;
+            font-size: 18px;
+            cursor: pointer;
+            flex: 0 0 auto;
+            box-shadow: 0 6px 14px rgba(106, 27, 154, 0.25);
+        }
+
+        .music-bar__meta {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .music-bar__title {
+            display: block;
+            font-size: 0.92rem;
+            font-weight: 700;
+            color: #5e35b1;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .music-bar__status {
+            display: block;
+            font-size: 0.78rem;
+            color: #7e57c2;
+            margin-top: 2px;
+        }
+
+        .music-bar__track {
+            height: 6px;
+            border-radius: 999px;
+            background: rgba(126, 87, 194, 0.18);
+            margin-top: 8px;
+            overflow: hidden;
+        }
+
+        .music-bar__track-fill {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, #6a1b9a, #b39ddb);
+            border-radius: inherit;
+            transition: width 0.1s linear;
+        }
+
+        @media (max-width: 420px) {
+            .music-bar {
+                bottom: 10px;
+                padding: 9px 12px;
+            }
+
+            .music-bar__button {
+                width: 38px;
+                height: 38px;
+                font-size: 16px;
+            }
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: scale(0.9); }
+            to { opacity: 1; transform: scale(1); }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="bg-gif-fijo"></div>
+
+    <!-- Audio Oculto -->
+    <audio id="audioCarta" loop>
+        <source src="https://github.com/Parkher19/reinapepiadainstrumental2/raw/refs/heads/main/REINA%20PEPIADA%20HD%20-%20Karaok.mp3" type="audio/mpeg">
+    </audio>
+
+    <div class="music-bar" id="musicBar" aria-label="Controles de música">
+        <button class="music-bar__button" id="musicToggle" type="button" aria-label="Reproducir música">▶</button>
+        <div class="music-bar__meta">
+            <span class="music-bar__title">¿Reconoces esta melodia?</span>
+            <span class="music-bar__status" id="musicStatus">Pausada</span>
+            <div class="music-bar__track" aria-hidden="true">
+                <div class="music-bar__track-fill" id="musicProgress"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Sobre -->
+    <div class="envelope" id="envelope">
+        <div class="envelope-inner">
+            <div class="envelope-front">
+                
+                <div style="text-align: left; color: white;">
+                    <p><b>Para:</b> Mon </p>
+                    <p><b>De:</b> Parkher</p>
+                </div>
+            </div>
+            <div class="envelope-back">
+                <div class="top-fold"></div>
+                <div class="letter-preview">
+                    <img src="https://i.pinimg.com/736x/de/67/98/de67982ae4c668e428eefb02a645ecf0.jpg" style="width: 50px;" alt="">
+                    <p style="color: #7e57c2; font-weight: bold; font-size: 0.9rem;">Ábreme...</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal de la Carta -->
+    <div class="modal-carta" id="modalCarta">
+        <div class="modal-carta-content">
+            <button class="modal-carta-close" id="closeModalCarta">&times;</button>
+            
+            <div class="modal-carta-body">
+                <div style="text-align: center;">
+                    <div class="letra-flotante-badge">Yo ser el gato y tu esa Luna tan unica, brillante y resplandeciente, que ilumina cada parte oscura de mi vida.</div>
+                    
+                    <div class="img-polaroid" id="imgPrincipal">
+                        <img src="https://i.postimg.cc/768N7cRt/4642a451118167c998e25e28d0ea3a99.jpg" alt="nuestro momento">
+                    </div>
+
+                    <div class="texto-carta">
+                        Pase lo que pase Brillos, quiero que nunca olvides lo importante que eres en mi vida. Porque entre todas las personas que han llegado y se han ido, tú te quedaste, incluso en los momentos donde todo parecía difícil. Has sido mi apoyo cuando siento que ya no puedo, mi risa en los días tristes y mi calma en medio del caos. Nuestra amistad no es perfecta, pero es real, y eso vale más que cualquier otra cosa. Hemos pasado momentos buenos y malos, risas que no se olvidan y lágrimas que nos hicieron más fuertes. Y aún así, aquí seguimos, demostrando que lo nuestro no es pasajero, sino algo que el tiempo solo hace más bonito y más fuerte. Quiero que sepas que no importa la distancia, el tiempo o los problemas, yo siempre voy a estar para ti. En tus logros para aplaudirte, en tus caídas para levantarte, y en tus silencios para acompañarte sin decir una sola palabra. Porque una amistad como la tuya no se reemplaza, se cuida. Y si algún día dudas de todo, recuerda esto: tienes a alguien que cree en ti, que te quiere tal y como eres y que jamás te va a soltar, y asi va a ser y será toda la vida.
+                    </div>
+
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Bloqueo de seguridad básico
+        document.addEventListener('contextmenu', e => e.preventDefault());
+
+        const envelope = document.getElementById('envelope');
+        const modal = document.getElementById('modalCarta');
+        const closeBtn = document.getElementById('closeModalCarta');
+        const audio = document.getElementById('audioCarta');
+        const imgPolaroid = document.getElementById('imgPrincipal');
+        const musicToggle = document.getElementById('musicToggle');
+        const musicStatus = document.getElementById('musicStatus');
+        const musicProgress = document.getElementById('musicProgress');
+
+        function updateMusicUI() {
+            const isPlaying = !audio.paused;
+            musicToggle.textContent = isPlaying ? '❚❚' : '▶';
+            musicToggle.setAttribute('aria-label', isPlaying ? 'Pausar música' : 'Reproducir música');
+            musicStatus.textContent = isPlaying ? 'Reproduciendo' : 'Pausada';
+
+            const duration = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : 0;
+            const progress = duration ? (audio.currentTime / duration) * 100 : 0;
+            musicProgress.style.width = `${Math.min(100, Math.max(0, progress))}%`;
+        }
+
+        musicToggle.addEventListener('click', () => {
+            if (audio.paused) {
+                audio.play().catch(() => console.log("Se requiere interacción para iniciar audio"));
+            } else {
+                audio.pause();
+            }
+        });
+
+        audio.addEventListener('play', updateMusicUI);
+        audio.addEventListener('pause', updateMusicUI);
+        audio.addEventListener('loadedmetadata', updateMusicUI);
+        audio.addEventListener('timeupdate', updateMusicUI);
+        audio.addEventListener('ended', updateMusicUI);
+        updateMusicUI();
+
+        // Función para abrir la carta
+        envelope.addEventListener('click', () => {
+            const isOpening = !envelope.classList.contains('open');
+            envelope.classList.toggle('open');
+
+            if (isOpening) {
+                // Iniciar música solo si no se está reproduciendo ya
+                if (audio.paused) {
+                    audio.currentTime = 29; 
+                    audio.play().catch(() => console.log("Se requiere interacción para iniciar audio"));
+                }
+
+                // Abrir modal tras la animación del sobre
+                setTimeout(() => {
+                    modal.classList.add('active');
+                    setTimeout(() => {
+                        imgPolaroid.classList.add('visible');
+                    }, 500);
+                }, 1200);
+            }
+        });
+
+        // Cerrar modal
+        function closeModal() {
+            modal.classList.remove('active');
+            imgPolaroid.classList.remove('visible');
+            setTimeout(() => {
+                envelope.classList.remove('open');
+            }, 300);
+            // La música sigue sonando
+        }
+
+        closeBtn.addEventListener('click', closeModal);
+        modal.addEventListener('click', (e) => {
+            if(e.target === modal) closeModal();
+        });
+
+        // Click en la imagen para ampliar
+        imgPolaroid.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const fullImg = document.createElement('div');
+            fullImg.className = 'modal-imagen-flotante';
+            fullImg.innerHTML = `<img src="${imgPolaroid.querySelector('img').src}">`;
+            fullImg.onclick = () => document.body.removeChild(fullImg);
+            document.body.appendChild(fullImg);
+        });
+    </script>
+</body>
+</html>
